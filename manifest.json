@@ -4,9 +4,17 @@
   "version": "1.1.0",
   "description": "X（Twitter）のタイムライン上の画像・動画を枚数制限なく折り畳みます。",
   "permissions": ["storage"],
+  "icons": {
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "X Media Folder 設定"
+    "default_title": "X Media Folder 設定",
+    "default_icon": {
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
   },
   "content_scripts": [
     {
