@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body {
+      width: 280px;
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 13px;
+      color: #0f1419;
+      background-color: #ffffff;
+    }
+    h1 {
+      font-size: 15px;
+      margin: 0 0 14px 0;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #eff3f4;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .setting-label {
+      font-weight: 600;
+      line-height: 1.3;
+    }
+    .setting-desc {
+      display: block;
+      font-size: 11px;
+      font-weight: 400;
+      color: #536471;
+      margin-top: 2px;
+    }
+    input[type="number"] {
+      width: 56px;
+      padding: 5px 8px;
+      font-size: 13px;
+      border: 1px solid #cfd9de;
+      border-radius: 6px;
+      text-align: right;
+    }
+    input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: #1d9bf0;
+      cursor: pointer;
+    }
+    .status {
+      font-size: 11px;
+      color: #00ba7c;
+      height: 16px;
+      text-align: right;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <h1>X Media Folder 設定</h1>
+
+  <div class="setting-row">
+    <label class="setting-label" for="enableFolding">
+      折り畳み機能を有効化
+      <span class="setting-desc">OFFで一時的にすべて表示</span>
+    </label>
+    <input type="checkbox" id="enableFolding" checked>
+  </div>
+
+  <div class="setting-row">
+    <label class="setting-label" for="minMediaCount">
+      画像・動画の開始枚数
+      <span class="setting-desc">この件数以上の投稿を畳む</span>
+    </label>
+    <div>
+      <input type="number" id="minMediaCount" min="1" max="50" value="1"> 枚〜
+    </div>
+  </div>
+
+  <div class="setting-row">
+    <label class="setting-label" for="includeVideos">
+      動画・GIFも対象にする
+      <span class="setting-desc">OFF時は静止画のみ折り畳み</span>
+    </label>
+    <input type="checkbox" id="includeVideos" checked>
+  </div>
+
+  <div class="setting-row">
+    <label class="setting-label" for="foldLinkCards">
+      外部リンクカードも畳む
+      <span class="setting-desc">記事URLのアイキャッチを畳む</span>
+    </label>
+    <input type="checkbox" id="foldLinkCards" checked>
+  </div>
+
+  <div class="setting-row">
+    <label class="setting-label" for="foldQuotes">
+      引用リポスト内も畳む
+      <span class="setting-desc">引用元ツイートの画像・リンク対象</span>
+    </label>
+    <input type="checkbox" id="foldQuotes" checked>
+  </div>
+
+  <div class="status" id="statusMsg"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

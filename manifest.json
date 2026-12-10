@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "X Media Folder",
+  "version": "1.1.0",
+  "description": "X（Twitter）のタイムライン上の画像・動画を枚数制限なく折り畳みます。",
+  "permissions": ["storage"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "X Media Folder 設定"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://twitter.com/*"
+      ],
+      "js": ["content.js"],
+      "css": ["styles.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}
