@@ -1,14 +1,19 @@
 # X Media Folder (X-MF)
 
-X（Twitter）のタイムラインに表示される画像・動画・GIF・外部リンクカードを自動的に折り畳み、ワンクリックの展開ボタンに置き換えるChrome拡張機能です。
-
+X（Twitter）のタイムラインに表示される画像・動画・GIF・外部リンクカードを自動的に折り畳み、ワンクリックの展開ボタンに置き換えるFirefoxアドオンです。
 X Premium（有料ユーザー）による**5枚以上の複数画像投稿**や、動画混在ポスト、OGPサムネイル付きの外部リンクカードにも対応しており、タイムラインの視認性とスクロール快適性を向上させます。
+
+<img width="1200" height="675" alt="562cdc1f-79ef-471b-bd9b-cb12969dfa9b" src="https://github.com/user-attachments/assets/63bfa660-e415-46c9-8fd6-e7ed91c5806a" />
 
 ## 主な機能
 
 * **枚数制限なしのメディア折り畳み**
   * 1〜4枚の通常投稿はもちろん、5枚以上の複数枚投稿もレイアウト崩れなく外枠ごと綺麗に折り畳みます。
   * ボタンにはメディアの種別と件数（例：`▶ 画像6枚を表示`、`▶ 画像2枚・動画1件を表示`）が自動表示されます。
+
+<img width="702" height="547" alt="スクリーンショット 2026-12-10 150540" src="https://github.com/user-attachments/assets/a9468209-9b72-4bf5-9839-b2573bf166ed" />
+<img width="696" height="866" alt="スクリーンショット 2026-12-10 150551" src="https://github.com/user-attachments/assets/9a52e09c-24ee-4e4c-be6b-bdbc3345e13e" />
+
 * **外部リンクカード（OGPサムネイル）の折り畳み**
   * 記事URLなどのサムネイル付きリンクカードも `▶ リンクカードを表示` ボタンに圧縮できます。
 * **引用リポストの分離判定**
@@ -42,7 +47,7 @@ x-media-folder/
 
 ## 動作環境
 
-* Google Chrome / Microsoft Edge（Manifest V3 対応ブラウザ）
+* Firefox（Manifest V3 対応ブラウザ）
 * 対象サイト：https://x.com/*、https://twitter.com/*
 
 ## ライセンス・クレジット
