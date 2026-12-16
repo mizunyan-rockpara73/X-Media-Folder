@@ -1,247 +1,172 @@
 (() => {
-  let settings = {
-    enableFolding: true,
-    minMediaCount: 1,
-    includeVideos: true,
-    foldLinkCards: true,
-    foldQuotes: true
-  };
+  'use strict';
 
-  function getMediaSelector() {
-    return settings.includeVideos
-      ? '[data-testid="tweetPhoto"], [data-testid="videoPlayer"]'
-      : '[data-testid="tweetPhoto"]';
+  const ATTR_PROCESSED = 'data-xmf-processed';
+  const ATTR_HIDDEN = 'data-xmf-hidden';
+
+  function injectStyles() {
+    if (document.getElementById('xmf-style')) return;
+    const style = document.createElement('style');
+    style.id = 'xmf-style';
+    style.textContent = `
+      .xmf-toggle-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin: 8px 0 4px;
+        padding: 6px 12px;
+        font-size: 13px;
+        font-weight: 600;
+        color: rgb(29, 155, 240);
+        background-color: rgba(29, 155, 240, 0.1);
+        border: 1px solid rgba(29, 155, 240, 0.3);
+        border-radius: 9999px;
+        cursor: pointer;
+        user-select: none;
+        transition: background-color 0.15s ease;
+        position: relative;
+        z-index: 10;
+      }
+      .xmf-toggle-btn:hover {
+        background-color: rgba(29, 155, 240, 0.2);
+      }
+      [${ATTR_HIDDEN}="true"] {
+        display: none !important;
+      }
+    `;
+    document.head.appendChild(style);
   }
 
-  // 対象要素群を包む「一番外側のメディア／カード枠」まで遡って取得
-  function getOutermostContainer(elements, article) {
-    let base = null;
+  // ツイート添付のメディア要素（画像・動画）を取得
+  function findMediaElements(article) {
+    const mediaList = [];
 
-    if (elements.length === 1) {
-      const el = elements[0];
-      if (el.getAttribute('data-testid') === 'card.wrapper') {
-        base = el;
-      } else {
-        base =
-          el.closest('a[href*="/photo/"]') ||
-          el.closest('[data-testid="videoComponent"]') ||
-          el.parentElement;
-      }
-    } else {
-      const firstAncestors = [];
-      let current = elements[0].parentElement;
-      while (current) {
-        firstAncestors.push(current);
-        current = current.parentElement;
-      }
-
-      for (const ancestor of firstAncestors) {
-        if (elements.every((el) => ancestor.contains(el))) {
-          base = ancestor;
-          break;
-        }
-      }
-    }
-
-    if (!base) return null;
-
-    // ツイート本文・投稿者名・アクションバー・引用枠にぶつかる直前まで親へ登る
-    let current = base;
-    while (current.parentElement && current.parentElement !== article) {
-      const parent = current.parentElement;
-
+    article.querySelectorAll('img').forEach((img) => {
+      const src = img.getAttribute('src') || '';
       if (
-        parent.getAttribute('role') === 'link' ||
-        parent.querySelector('[data-testid="tweetText"]') ||
-        parent.querySelector('[data-testid="User-Name"]') ||
-        parent.querySelector('[role="group"]')
+        src.includes('pbs.twimg.com/media/') ||
+        src.includes('pbs.twimg.com/tweet_video_thumb/') ||
+        src.includes('pbs.twimg.com/ext_tw_video_thumb/') ||
+        src.includes('pbs.twimg.com/amplify_video_thumb/')
       ) {
+        mediaList.push(img);
+      }
+    });
+
+    article.querySelectorAll('video').forEach((video) => {
+      mediaList.push(video);
+    });
+
+    return mediaList;
+  }
+
+  // 複数メディアの共通祖先（LCA）を取得
+  function getCommonAncestor(elements) {
+    if (elements.length === 1) return elements[0].parentElement;
+    let ancestor = elements[0].parentElement;
+    while (ancestor) {
+      if (elements.every((el) => ancestor.contains(el))) {
+        return ancestor;
+      }
+      ancestor = ancestor.parentElement;
+    }
+    return elements[0].parentElement;
+  }
+
+  // メディア枠の最外周ラッパーを特定（本文・時刻・アクションボタンを巻き込まない上限）
+  function findMediaContainer(article, mediaElements) {
+    if (mediaElements.length === 0) return null;
+
+    let current = getCommonAncestor(mediaElements);
+    let best = current;
+
+    while (current && current !== article) {
+      const parent = current.parentElement;
+      if (!parent || parent === article) break;
+
+      // 親要素が「投稿時刻(<time>)」や「複数の操作ボタン(返信/RT/いいね等)」を含んでいたら、
+      // current がメディアブロックの最外周なのでここで確定
+      const hasTime = parent.querySelector('time') !== null;
+      const buttonCount = parent.querySelectorAll('button').length;
+      if (hasTime || buttonCount >= 3) {
+        best = current;
         break;
       }
 
+      best = current;
       current = parent;
     }
 
-    return current;
+    return best;
   }
 
-  function isInsideQuoteTweet(el, article) {
-    let current = el.parentElement;
-    while (current && current !== article) {
-      if (
-        current.getAttribute('role') === 'link' &&
-        (current.querySelector('[data-testid="User-Name"]') || current.querySelector('time'))
-      ) {
-        return true;
-      }
-      current = current.parentElement;
-    }
-    return false;
+  function getMediaLabel(article, mediaElements) {
+    const hasVideo =
+      article.querySelector('video') !== null ||
+      mediaElements.some((el) => (el.getAttribute('src') || '').includes('_video_thumb/'));
+    const imgCount = mediaElements.filter((el) =>
+      (el.getAttribute('src') || '').includes('pbs.twimg.com/media/')
+    ).length;
+
+    if (hasVideo && imgCount > 0) return `メディアを表示（画像${imgCount}枚 + 動画）`;
+    if (hasVideo) return '動画 / GIFを表示';
+    return `画像を表示（${imgCount}枚）`;
   }
 
-  function buildMediaLabelText(mediaList, isHidden) {
-    let photoCount = 0;
-    let videoCount = 0;
+  function processArticle(article) {
+    if (article.getAttribute(ATTR_PROCESSED) === 'true') return;
 
-    mediaList.forEach((el) => {
-      if (el.getAttribute('data-testid') === 'tweetPhoto') {
-        photoCount++;
-      } else {
-        videoCount++;
-      }
-    });
+    const mediaElements = findMediaElements(article);
+    if (mediaElements.length === 0) return;
 
-    const parts = [];
-    if (photoCount > 0) parts.push(`画像${photoCount}枚`);
-    if (videoCount > 0) parts.push(`動画${videoCount}件`);
-    const summary = parts.join('・');
+    const container = findMediaContainer(article, mediaElements);
+    if (!container || container === article) return;
 
-    return isHidden ? `▶ ${summary}を表示` : `▼ ${summary}を折り畳む`;
-  }
+    article.setAttribute(ATTR_PROCESSED, 'true');
+    container.setAttribute(ATTR_HIDDEN, 'true');
 
-  function applyFoldUI(article, elements, flagAttr, getLabelFn) {
-    if (elements.length === 0 || article.hasAttribute(flagAttr)) {
-      return;
-    }
+    const labelText = getMediaLabel(article, mediaElements);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'xmf-toggle-btn';
+    btn.textContent = `📁 ${labelText}`;
 
-    const targetContainer = getOutermostContainer(elements, article);
-    if (!targetContainer || !targetContainer.parentElement) return;
-
-    if (
-      targetContainer.querySelector('[role="group"]') ||
-      targetContainer.querySelector('[data-testid="tweetText"]')
-    ) {
-      return;
-    }
-
-    if (targetContainer.dataset.xmfFolded === 'true') {
-      article.setAttribute(flagAttr, 'true');
-      return;
-    }
-
-    article.setAttribute(flagAttr, 'true');
-    targetContainer.dataset.xmfFolded = 'true';
-    targetContainer.classList.add('xmf-hidden');
-
-    const toggleBtn = document.createElement('button');
-    toggleBtn.type = 'button';
-    toggleBtn.className = 'xmf-toggle-btn';
-    toggleBtn.textContent = getLabelFn(true);
-
-    toggleBtn.addEventListener('click', (e) => {
+    btn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-
-      const isHidden = targetContainer.classList.toggle('xmf-hidden');
-      toggleBtn.textContent = getLabelFn(isHidden);
-    });
-
-    targetContainer.parentElement.insertBefore(toggleBtn, targetContainer);
-  }
-
-  function processTweet(article) {
-    if (!settings.enableFolding) return;
-
-    // 1. 外部リンクカード（OGPサムネイルカード）の処理
-    if (settings.foldLinkCards) {
-      const allCards = Array.from(article.querySelectorAll('[data-testid="card.wrapper"]'));
-      const mainCards = [];
-      const quoteCards = [];
-
-      allCards.forEach((card) => {
-        if (isInsideQuoteTweet(card, article)) {
-          quoteCards.push(card);
-        } else {
-          mainCards.push(card);
-        }
-      });
-
-      if (mainCards.length > 0) {
-        applyFoldUI(article, [mainCards[0]], 'data-xmf-main-card', (isHidden) =>
-          isHidden ? '▶ リンクカードを表示' : '▼ リンクカードを折り畳む'
-        );
-      }
-      if (settings.foldQuotes && quoteCards.length > 0) {
-        applyFoldUI(article, [quoteCards[0]], 'data-xmf-quote-card', (isHidden) =>
-          isHidden ? '▶ リンクカードを表示' : '▼ リンクカードを折り畳む'
-        );
-      }
-    }
-
-    // 2. 画像・動画の処理（リンクカード内部のサムネ画像は二重検知しないよう除外）
-    const allMedia = Array.from(article.querySelectorAll(getMediaSelector())).filter(
-      (el) => !el.closest('[data-testid="card.wrapper"]')
-    );
-    if (allMedia.length === 0) return;
-
-    const mainMedia = [];
-    const quoteMedia = [];
-
-    allMedia.forEach((el) => {
-      if (isInsideQuoteTweet(el, article)) {
-        quoteMedia.push(el);
+      const isHidden = container.getAttribute(ATTR_HIDDEN) === 'true';
+      if (isHidden) {
+        container.setAttribute(ATTR_HIDDEN, 'false');
+        btn.textContent = '📂 メディアを隠す';
       } else {
-        mainMedia.push(el);
+        container.setAttribute(ATTR_HIDDEN, 'true');
+        btn.textContent = `📁 ${labelText}`;
       }
     });
 
-    if (mainMedia.length >= settings.minMediaCount) {
-      applyFoldUI(article, mainMedia, 'data-xmf-main', (isHidden) =>
-        buildMediaLabelText(mainMedia, isHidden)
-      );
+    container.parentNode.insertBefore(btn, container);
+  }
+
+  function scan() {
+    document.querySelectorAll('article').forEach(processArticle);
+  }
+
+  injectStyles();
+  scan();
+
+  const observer = new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      if (m.addedNodes.length > 0 || m.type === 'attributes') {
+        scan();
+        break;
+      }
     }
-    if (settings.foldQuotes && quoteMedia.length >= settings.minMediaCount) {
-      applyFoldUI(article, quoteMedia, 'data-xmf-quote', (isHidden) =>
-        buildMediaLabelText(quoteMedia, isHidden)
-      );
-    }
-  }
-
-  function resetAndRescan() {
-    document.querySelectorAll('.xmf-toggle-btn').forEach((btn) => btn.remove());
-    document.querySelectorAll('[data-xmf-folded="true"]').forEach((el) => {
-      el.classList.remove('xmf-hidden');
-      delete el.dataset.xmfFolded;
-    });
-    document.querySelectorAll('article[data-testid="tweet"]').forEach((article) => {
-      article.removeAttribute('data-xmf-main');
-      article.removeAttribute('data-xmf-quote');
-      article.removeAttribute('data-xmf-main-card');
-      article.removeAttribute('data-xmf-quote-card');
-    });
-    scanTimeline();
-  }
-
-  function scanTimeline() {
-    if (!settings.enableFolding) return;
-    const articles = document.querySelectorAll('article[data-testid="tweet"]');
-    articles.forEach(processTweet);
-  }
-
-  chrome.storage.sync.get(settings, (loaded) => {
-    settings = { ...settings, ...loaded };
-    scanTimeline();
-
-    let timer = null;
-    const observer = new MutationObserver(() => {
-      if (timer) return;
-      timer = setTimeout(() => {
-        timer = null;
-        scanTimeline();
-      }, 120);
-    });
-
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true
-    });
   });
 
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'sync') return;
-    for (const [key, { newValue }] of Object.entries(changes)) {
-      settings[key] = newValue;
-    }
-    resetAndRescan();
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['src']
   });
 })();
